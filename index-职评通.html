@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>职评通 - 企业评价平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+        .star { color: #ddd; cursor: pointer; transition: color 0.15s; }
+        .star.active { color: #f59e0b; }
+        .star:hover { color: #f59e0b; }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; margin-right: 4px; margin-bottom: 4px; }
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .btn-action { transition: all 0.2s; }
+        .btn-action:hover { transform: scale(1.1); }
+        .btn-action.active { transform: scale(1.1); }
+        .filter-btn { transition: all 0.15s; }
+        .filter-btn.active { background-color: #3b82f6; color: white; }
+        .company-card { transition: all 0.2s; }
+        .company-card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+        .tab-btn { transition: all 0.15s; border-bottom: 2px solid transparent; }
+        .tab-btn.active { border-bottom-color: #3b82f6; color: #3b82f6; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .radar-container { position: relative; width: 100%; max-width: 300px; margin: 0 auto; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div id="app"></div>
+
+    <script>
+// ==================== 数据层 ====================
+const INDUSTRIES = ['互联网/科技', '金融/银行', '制造业', '教育培训', '医疗健康', '房地产', '新能源', '电子商务', '人工智能', '游戏'];
+const REGIONS = ['北京', '上海', '深圳', '杭州', '广州', '成都', '南京', '武汉', '西安', '苏州'];
+const COMPANY_TYPES = ['民营企业', '国有企业', '外资企业', '合资企业', '上市公司'];
+const DIMENSIONS = ['薪资福利', '工作环境', '发展前景', '工作生活平衡', '管理水平', '企业文化'];
+
+const COMPANIES = [
+    { id: 1, name: '星辰科技', industry: '互联网/科技', region: '北京', type: '上市公司', size: '10000人以上', description: '国内领先的互联网科技公司，专注于搜索引擎和人工智能技术研发。', logo: '🌟', salaryRange: [15, 60], founded: 2005 },
+    { id: 2, name: '云端金融', industry: '金融/银行', region: '上海', type: '上市公司', size: '5000-10000人', description: '综合性金融服务集团，提供银行、保险、投资等全方位金融服务。', logo: '☁️', salaryRange: [12, 55], founded: 2001 },
+    { id: 3, name: '绿能未来', industry: '新能源', region: '深圳', type: '民营企业', size: '1000-5000人', description: '专注于新能源汽车和储能技术的高科技企业。', logo: '🌱', salaryRange: [14, 50], founded: 2012 },
+    { id: 4, name: '智学教育', industry: '教育培训', region: '杭州', type: '民营企业', size: '500-1000人', description: '在线教育平台，提供K12及成人职业教育服务。', logo: '📚', salaryRange: [8, 35], founded: 2015 },
+    { id: 5, name: '鼎盛制造', industry: '制造业', region: '苏州', type: '国有企业', size: '10000人以上', description: '大型装备制造企业，产品覆盖航空、船舶、高铁等领域。', logo: '🏭', salaryRange: [10, 40], founded: 1998 },
+    { id: 6, name: '康瑞医疗', industry: '医疗健康', region: '广州', type: '外资企业', size: '1000-5000人', description: '全球知名医疗器械及药品研发企业在华分支。', logo: '🏥', salaryRange: [13, 55], founded: 2008 },
+    { id: 7, name: '筑梦地产', industry: '房地产', region: '成都', type: '民营企业', size: '5000-10000人', description: '西南地区最大的房地产开发集团之一。', logo: '🏠', salaryRange: [9, 45], founded: 2003 },
+    { id: 8, name: '极速电商', industry: '电子商务', region: '杭州', type: '上市公司', size: '10000人以上', description: '综合性电子商务平台，连接全球买家和卖家。', logo: '🛒', salaryRange: [14, 50], founded: 2010 },
+    { id: 9, name: '深蓝AI', industry: '人工智能', region: '北京', type: '民营企业', size: '500-1000人', description: '专注于大语言模型和AGI研发的前沿人工智能企业。', logo: '🤖', salaryRange: [20, 80], founded: 2019 },
+    { id: 10, name: '乐游世界', industry: '游戏', region: '上海', type: '民营企业', size: '1000-5000人', description: '知名游戏研发与发行公司，旗下多款爆款手游。', logo: '🎮', salaryRange: [15, 55], founded: 2011 },
+    { id: 11, name: '华信银行', industry: '金融/银行', region: '北京', type: '国有企业', size: '10000人以上', description: '全国性股份制商业银行，拥有广泛的分支网络。', logo: '🏦', salaryRange: [12, 45], founded: 1995 },
+    { id: 12, name: '飞跃通信', industry: '互联网/科技', region: '深圳', type: '上市公司', size: '10000人以上', description: '全球领先的通信设备供应商和智能终端制造商。', logo: '📡', salaryRange: [16, 65], founded: 2000 },
+    { id: 13, name: '青橙教育', industry: '教育培训', region: '南京', type: '民营企业', size: '200-500人', description: '专注于少儿编程和STEM教育的创新型教育企业。', logo: '🍊', salaryRange: [8, 28], founded: 2017 },
+    { id: 14, name: '海纳医药', industry: '医疗健康', region: '上海', type: '合资企业', size: '1000-5000人', description: '专注创新药物研发的生物医药公司。', logo: '💊', salaryRange: [15, 60], founded: 2010 },
+    { id: 15, name: '天工智造', industry: '制造业', region: '武汉', type: '民营企业', size: '500-1000人', description: '智能制造解决方案提供商，推动工业4.0转型。', logo: '⚙️', salaryRange: [11, 40], founded: 2014 },
+    { id: 16, name: '锐视科技', industry: '人工智能', region: '深圳', type: '上市公司', size: '1000-5000人', description: '计算机视觉与智能安防领域的领军企业。', logo: '👁️', salaryRange: [18, 60], founded: 2013 },
+    { id: 17, name: '风行新能源', industry: '新能源', region: '西安', type: '国有企业', size: '5000-10000人', description: '专注于风能、太阳能发电及储能的大型能源集团。', logo: '🌬️', salaryRange: [10, 38], founded: 2006 },
+    { id: 18, name: '优享生活', industry: '电子商务', region: '广州', type: '民营企业', size: '500-1000人', description: '社区团购和本地生活服务平台。', logo: '🛍️', salaryRange: [10, 35], founded: 2018 },
+    { id: 19, name: '龙腾游戏', industry: '游戏', region: '成都', type: '民营企业', size: '200-500人', description: '专注于3A级PC和主机游戏开发的独立工作室。', logo: '🐉', salaryRange: [12, 45], founded: 2016 },
+    { id: 20, name: '万邦地产', industry: '房地产', region: '南京', type: '上市公司', size: '5000-10000人', description: '华东地区知名房地产集团，业务涵盖住宅和商业地产。', logo: '🏗️', salaryRange: [10, 42], founded: 2002 },
+];
+
+const USERS = [];
+const FIRST_NAMES = ['张', '李', '王', '刘', '陈', '杨', '赵', '黄', '周', '吴', '徐', '孙', '胡', '朱', '高', '林', '何', '郭', '马', '罗', '梁', '宋', '郑', '谢', '韩', '唐', '冯', '于', '董', '萧'];
+const LAST_NAMES = ['伟', '芳', '娜', '敏', '强', '磊', '洋', '艳', '勇', '军', '杰', '静', '丽', '涛', '明', '超', '秀英', '华', '平', '刚', '桂英', '建华', '玲', '辉', '鑫', '志强', '秀兰', '婷', '浩', '凯'];
+for (let i = 1; i <= 30; i++) {
+    USERS.push({
+        id: i,
+        name: FIRST_NAMES[i - 1] + LAST_NAMES[(i * 3) % LAST_NAMES.length],
+        avatar: `https://api.dicebear.com/7.x/thumbs/svg?seed=user${i}`,
+        position: ['软件工程师', '产品经理', '数据分析师', '设计师', '运营专员', '市场经理', '财务分析师', '人力资源', '测试工程师', '算法工程师'][i % 10],
+        isEmployee: Math.random() > 0.3
+    });
+}
+
+const REVIEW_TITLES = [
+    '整体体验不错，推荐加入', '加班较多但能力提升快', '公司福利很好', '管理层需要改进',
+    '适合应届生起步', '团队氛围融洽', '发展空间有限', '薪资待遇行业中上',
+    '工作压力适中', '企业文化很好', '技术栈比较先进', '晋升通道清晰',
+    '领导很nice', '公司前景不明朗', '加班文化严重', '同事关系简单',
+    '薪资有竞争力', '成长空间很大', '管理比较扁平', '公司在走下坡路'
+];
+const REVIEW_CONTENTS = [
+    '整体来说是一家不错的公司，团队氛围好，技术栈新，适合想要快速成长的人。福利方面有免费三餐、健身房等。',
+    '加班比较多，尤其是项目紧的时候，但能学到很多东西。领导愿意培养新人，给新人足够的发展空间。',
+    '五险一金齐全，补充商业保险，年终奖3-6个月。每年有旅游基金，节日礼物也很丰厚。',
+    '中层管理需要加强，部门之间沟通成本高。高层战略方向清晰，但落地执行有时候会走样。',
+    '对于刚毕业的同学来说是个不错的平台，能接触到完整的项目流程，而且有mentor带。',
+    '同事之间关系很好，经常一起团建。工作中遇到问题大家都愿意互相帮忙。',
+    '公司业务已经比较成熟，创新空间不大。想要做有挑战性工作的可能会觉得无聊。',
+    '薪资在同行中属于中上水平，每年有一次调薪机会。绩效好的话涨幅也比较可观。',
+    '不会强制加班，周末基本不用加班。请假也比较方便，工作生活可以兼顾。',
+    '公司价值观比较正，不搞形式主义。管理层以身作则，整体氛围比较务实。'
+];
+
+const REVIEWS = [];
+for (let i = 1; i <= 52; i++) {
+    const companyId = (i % 20) + 1;
+    const userId = (i % 30) + 1;
+    const dims = {};
+    DIMENSIONS.forEach(d => { dims[d] = Math.floor(Math.random() * 3) + 3; });
+    const monthsAgo = Math.floor(Math.random() * 12);
+    const date = new Date();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - monthsAgo);
+    date.setDate(1 + Math.floor(Math.random() * 27));
+    REVIEWS.push({
+        id: i,
+        companyId,
+        userId,
+        rating: Math.floor(Math.random() * 3) + 3,
+        title: REVIEW_TITLES[i % REVIEW_TITLES.length],
+        content: REVIEW_CONTENTS[i % REVIEW_CONTENTS.length],
+        dimensions: dims,
+        isEmployee: Math.random() > 0.3,
+        helpful: Math.floor(Math.random() * 50),
+        salary: COMPANIES[companyId - 1].salaryRange[0] + Math.floor(Math.random() * (COMPANIES[companyId - 1].salaryRange[1] - COMPANIES[companyId - 1].salaryRange[0])),
+        date: date.toISOString().split('T')[0]
+    });
+}
+
+// 用户交互状态
+let userActions = JSON.parse(localStorage.getItem('userActions') || '{}');
+if (!userActions.follows) userActions = { follows: [], likes: [], bookmarks: [] };
+
+function saveActions() { localStorage.setItem('userActions', JSON.stringify(userActions)); }
+
+function seededRandom(seed) {
+    const x = Math.sin(seed) * 10000;
+    return x - Math.floor(x);
+}
+
+function generateSalarySamples(companyId) {
+    const company = COMPANIES.find(c => c.id === companyId);
+    const [min, max] = company.salaryRange;
+    const mid = (min + max) / 2;
+    const spread = (max - min) / 4;
+    const samples = [];
+    for (let i = 0; i < 40; i++) {
+        const seed = companyId * 1000 + i;
+        const u1 = seededRandom(seed);
+        const u2 = seededRandom(seed + 500);
+        const z = Math.sqrt(-2 * Math.log(u1 || 0.001)) * Math.cos(2 * Math.PI * u2);
+        let val = Math.round(mid + z * spread);
+        val = Math.max(min, Math.min(max, val));
+        samples.push(val);
+    }
+    return samples.sort((a, b) => a - b);
+}
+
+function getCompanyStats(companyId) {
+    const companyReviews = REVIEWS.filter(r => r.companyId === companyId);
+    if (companyReviews.length === 0) return { avgRating: 0, reviewCount: 0, dimensions: {}, salaries: [], trend: [] };
+    const avgRating = (companyReviews.reduce((s, r) => s + r.rating, 0) / companyReviews.length).toFixed(1);
+    const dimensions = {};
+    DIMENSIONS.forEach(d => {
+        dimensions[d] = (companyReviews.reduce((s, r) => s + (r.dimensions[d] || 0), 0) / companyReviews.length).toFixed(1);
+    });
+    const salaries = generateSalarySamples(companyId);
+    const trend = [];
+    for (let i = 11; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(1);
+        d.setMonth(d.getMonth() - i);
+        const key = d.toISOString().slice(0, 7);
+        const monthReviews = companyReviews.filter(r => r.date.startsWith(key));
+        if (monthReviews.length > 0) {
+            trend.push({ month: key, rating: (monthReviews.reduce((s, r) => s + r.rating, 0) / monthReviews.length).toFixed(1) });
+        } else {
+            trend.push({ month: key, rating: null });
+        }
+    }
+    return { avgRating, reviewCount: companyReviews.length, dimensions, salaries, trend };
+}
+
+// ==================== 路由 ====================
+let currentView = 'home';
+let currentCompanyId = null;
+let filters = { industry: '', region: '', type: '', search: '' };
+
+function navigate(view, companyId) {
+    currentView = view;
+    currentCompanyId = companyId || null;
+    render();
+    window.scrollTo(0, 0);
+}
+
+// ==================== 渲染层 ====================
+function render() {
+    const app = document.getElementById('app');
+    app.innerHTML = renderHeader() + (currentView === 'home' ? renderHome() : renderCompanyDetail());
+    bindEvents();
+}
+
+function renderHeader() {
+    return `
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2 cursor-pointer" onclick="navigate('home')">
+                <span class="text-2xl">📊</span>
+                <h1 class="text-xl font-bold text-gray-800">职评通</h1>
+                <span class="text-sm text-gray-500 hidden sm:inline">企业评价平台</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <span class="text-sm text-gray-600"><i class="ri-user-line"></i> 30位用户已参与评价</span>
+            </div>
+        </div>
+    </header>`;
+}
+
+function renderHome() {
+    const filtered = COMPANIES.filter(c => {
+        if (filters.industry && c.industry !== filters.industry) return false;
+        if (filters.region && c.region !== filters.region) return false;
+        if (filters.type && c.type !== filters.type) return false;
+        if (filters.search && !c.name.includes(filters.search) && !c.industry.includes(filters.search)) return false;
+        return true;
+    });
+
+    return `
+    <div class="max-w-7xl mx-auto px-4 py-6">
+        <!-- 搜索和筛选 -->
+        <div class="bg-white rounded-xl shadow-sm p-6 mb-6 fade-in">
+            <div class="mb-4">
+                <div class="relative">
+                    <i class="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    <input type="text" id="searchInput" placeholder="搜索公司名称或行业..."
+                        class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        value="${filters.search}">
+                </div>
+            </div>
+
+            <!-- 行业筛选 -->
+            <div class="mb-3">
+                <span class="text-sm font-medium text-gray-600 mr-3"><i class="ri-building-line"></i> 行业：</span>
+                <div class="inline-flex flex-wrap gap-2">
+                    <button class="filter-btn px-3 py-1 rounded-full text-sm border ${!filters.industry ? 'active' : 'border-gray-300 text-gray-600 hover:border-blue-400'}" data-filter="industry" data-value="">全部</button>
+                    ${INDUSTRIES.map(ind => `<button class="filter-btn px-3 py-1 rounded-full text-sm border ${filters.industry === ind ? 'active' : 'border-gray-300 text-gray-600 hover:border-blue-400'}" data-filter="industry" data-value="${ind}">${ind}</button>`).join('')}
+                </div>
+            </div>
+
+            <!-- 地区筛选 -->
+            <div class="mb-3">
+                <span class="text-sm font-medium text-gray-600 mr-3"><i class="ri-map-pin-line"></i> 地区：</span>
+                <div class="inline-flex flex-wrap gap-2">
+                    <button class="filter-btn px-3 py-1 rounded-full text-sm border ${!filters.region ? 'active' : 'border-gray-300 text-gray-600 hover:border-blue-400'}" data-filter="region" data-value="">全部</button>
+                    ${REGIONS.map(reg => `<button class="filter-btn px-3 py-1 rounded-full text-sm border ${filters.region === reg ? 'active' : 'border-gray-300 text-gray-600 hover:border-blue-400'}" data-filter="region" data-value="${reg}">${reg}</button>`).join('')}
+                </div>
+            </div>
+
+            <!-- 企业性质筛选 -->
+            <div>
+                <span class="text-sm font-medium text-gray-600 mr-3"><i class="ri-government-line"></i> 性质：</span>
+                <div class="inline-flex flex-wrap gap-2">
+                    <button class="filter-btn px-3 py-1 rounded-full text-sm border ${!filters.type ? 'active' : 'border-gray-300 text-gray-600 hover:border-blue-400'}" data-filter="type" data-value="">全部</button>
+                    ${COMPANY_TYPES.map(t => `<button class="filter-btn px-3 py-1 rounded-full text-sm border ${filters.type === t ? 'active' : 'border-gray-300 text-gray-600 hover:border-blue-400'}" data-filter="type" data-value="${t}">${t}</button>`).join('')}
+                </div>
+            </div>
+        </div>
+
+        <!-- 结果统计 -->
+        <div class="flex justify-between items-center mb-4">
+            <p class="text-sm text-gray-500">共找到 <span class="font-bold text-blue-600">${filtered.length}</span> 家公司</p>
+        </div>
+
+        <!-- 公司列表 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            ${filtered.map(c => renderCompanyCard(c)).join('')}
+        </div>
+
+        ${filtered.length === 0 ? '<div class="text-center py-20 text-gray-400"><i class="ri-search-line text-5xl"></i><p class="mt-4">没有找到符合条件的公司</p></div>' : ''}
+    </div>`;
+}
+
+function renderCompanyCard(company) {
+    const stats = getCompanyStats(company.id);
+    const isFollowed = userActions.follows.includes(company.id);
+    const isLiked = userActions.likes.includes(company.id);
+    const isBookmarked = userActions.bookmarks.includes(company.id);
+
+    return `
+    <div class="company-card bg-white rounded-xl shadow-sm p-5 cursor-pointer relative" onclick="navigate('detail', ${company.id})">
+        <div class="flex items-start gap-3 mb-3">
+            <div class="w-12 h-12 rounded-lg bg-blue-50 flex items-center justify-center text-2xl">${company.logo}</div>
+            <div class="flex-1 min-w-0">
+                <h3 class="font-bold text-gray-800 truncate">${company.name}</h3>
+                <p class="text-xs text-gray-500">${company.industry} · ${company.region}</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 mb-2">
+            <span class="text-2xl font-bold ${stats.avgRating >= 4 ? 'text-green-600' : stats.avgRating >= 3 ? 'text-yellow-600' : 'text-red-500'}">${stats.avgRating}</span>
+            <div class="flex">${renderStars(stats.avgRating)}</div>
+            <span class="text-xs text-gray-400">${stats.reviewCount}条评价</span>
+        </div>
+        <div class="flex flex-wrap gap-1 mb-3">
+            <span class="tag bg-blue-50 text-blue-600">${company.type}</span>
+            <span class="tag bg-green-50 text-green-600">${company.size}</span>
+        </div>
+        <div class="flex items-center justify-between pt-3 border-t border-gray-100" onclick="event.stopPropagation()">
+            <button class="btn-action text-lg ${isFollowed ? 'text-blue-500 active' : 'text-gray-400'}" onclick="toggleAction('follows', ${company.id})" title="关注">
+                <i class="ri-user-follow-${isFollowed ? 'fill' : 'line'}"></i>
+            </button>
+            <button class="btn-action text-lg ${isLiked ? 'text-red-500 active' : 'text-gray-400'}" onclick="toggleAction('likes', ${company.id})" title="点赞">
+                <i class="ri-heart-${isLiked ? 'fill' : 'line'}"></i>
+            </button>
+            <button class="btn-action text-lg ${isBookmarked ? 'text-yellow-500 active' : 'text-gray-400'}" onclick="toggleAction('bookmarks', ${company.id})" title="收藏">
+                <i class="ri-bookmark-${isBookmarked ? 'fill' : 'line'}"></i>
+            </button>
+        </div>
+    </div>`;
+}
+
+function renderStars(rating) {
+    let html = '';
+    for (let i = 1; i <= 5; i++) {
+        html += `<i class="ri-star-${i <= Math.round(rating) ? 'fill text-yellow-400' : 'line text-gray-300'} text-sm"></i>`;
+    }
+    return html;
+}
+
+function renderCompanyDetail() {
+    const company = COMPANIES.find(c => c.id === currentCompanyId);
+    if (!company) return '<p>公司不存在</p>';
+    const stats = getCompanyStats(company.id);
+    const companyReviews = REVIEWS.filter(r => r.companyId === company.id).sort((a, b) => new Date(b.date) - new Date(a.date));
+    const isFollowed = userActions.follows.includes(company.id);
+    const isLiked = userActions.likes.includes(company.id);
+    const isBookmarked = userActions.bookmarks.includes(company.id);
+
+    return `
+    <div class="max-w-7xl mx-auto px-4 py-6 fade-in">
+        <!-- 返回按钮 -->
+        <button onclick="navigate('home')" class="mb-4 text-blue-600 hover:text-blue-800 flex items-center gap-1">
+            <i class="ri-arrow-left-line"></i> 返回列表
+        </button>
+
+        <!-- 公司头部信息 -->
+        <div class="bg-white rounded-xl shadow-sm p-6 mb-6">
+            <div class="flex flex-col md:flex-row md:items-center gap-4">
+                <div class="w-16 h-16 rounded-xl bg-blue-50 flex items-center justify-center text-4xl">${company.logo}</div>
+                <div class="flex-1">
+                    <h2 class="text-2xl font-bold text-gray-800">${company.name}</h2>
+                    <p class="text-gray-500 mt-1">${company.description}</p>
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        <span class="tag bg-blue-50 text-blue-600">${company.industry}</span>
+                        <span class="tag bg-green-50 text-green-600">${company.region}</span>
+                        <span class="tag bg-purple-50 text-purple-600">${company.type}</span>
+                        <span class="tag bg-orange-50 text-orange-600">${company.size}</span>
+                        <span class="tag bg-gray-100 text-gray-600">成立于${company.founded}年</span>
+                    </div>
+                </div>
+                <div class="flex flex-col items-center gap-2">
+                    <div class="text-center">
+                        <div class="text-4xl font-bold ${stats.avgRating >= 4 ? 'text-green-600' : stats.avgRating >= 3 ? 'text-yellow-600' : 'text-red-500'}">${stats.avgRating}</div>
+                        <div class="flex mt-1">${renderStars(stats.avgRating)}</div>
+                        <div class="text-xs text-gray-400 mt-1">${stats.reviewCount}条评价</div>
+                    </div>
+                    <div class="flex gap-3 mt-2">
+                        <button class="btn-action flex flex-col items-center gap-1 px-3 py-2 rounded-lg ${isFollowed ? 'bg-blue-50 text-blue-600' : 'bg-gray-50 text-gray-500'} hover:bg-blue-50" onclick="toggleAction('follows', ${company.id})">
+                            <i class="ri-user-follow-${isFollowed ? 'fill' : 'line'} text-xl"></i>
+                            <span class="text-xs">${isFollowed ? '已关注' : '关注'}</span>
+                        </button>
+                        <button class="btn-action flex flex-col items-center gap-1 px-3 py-2 rounded-lg ${isLiked ? 'bg-red-50 text-red-500' : 'bg-gray-50 text-gray-500'} hover:bg-red-50" onclick="toggleAction('likes', ${company.id})">
+                            <i class="ri-heart-${isLiked ? 'fill' : 'line'} text-xl"></i>
+                            <span class="text-xs">${isLiked ? '已点赞' : '点赞'}</span>
+                        </button>
+                        <button class="btn-action flex flex-col items-center gap-1 px-3 py-2 rounded-lg ${isBookmarked ? 'bg-yellow-50 text-yellow-500' : 'bg-gray-50 text-gray-500'} hover:bg-yellow-50" onclick="toggleAction('bookmarks', ${company.id})">
+                            <i class="ri-bookmark-${isBookmarked ? 'fill' : 'line'} text-xl"></i>
+                            <span class="text-xs">${isBookmarked ? '已收藏' : '收藏'}</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 图表区域 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <!-- 雷达图 -->
+            <div class="bg-white rounded-xl shadow-sm p-5">
+                <h3 class="font-bold text-gray-800 mb-3"><i class="ri-radar-line text-blue-500"></i> 多维度评分</h3>
+                <div class="radar-container">
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+            <!-- 评分趋势 -->
+            <div class="bg-white rounded-xl shadow-sm p-5">
+                <h3 class="font-bold text-gray-800 mb-3"><i class="ri-line-chart-line text-green-500"></i> 评分趋势</h3>
+                <canvas id="trendChart"></canvas>
+            </div>
+            <!-- 薪资分布 -->
+            <div class="bg-white rounded-xl shadow-sm p-5">
+                <h3 class="font-bold text-gray-800 mb-3"><i class="ri-money-cny-circle-line text-orange-500"></i> 薪资分布 (K/月)</h3>
+                <canvas id="salaryChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 评论列表 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h3 class="font-bold text-gray-800 mb-4 text-lg"><i class="ri-chat-quote-line text-purple-500"></i> 员工评价 (${companyReviews.length})</h3>
+            <div class="space-y-4">
+                ${companyReviews.map(r => renderReviewCard(r)).join('')}
+            </div>
+            ${companyReviews.length === 0 ? '<p class="text-center text-gray-400 py-10">暂无评价</p>' : ''}
+        </div>
+    </div>`;
+}
+
+function renderReviewCard(review) {
+    const user = USERS.find(u => u.id === review.userId);
+    return `
+    <div class="border border-gray-100 rounded-lg p-4 hover:bg-gray-50 transition">
+        <div class="flex items-center gap-3 mb-2">
+            <img src="${user.avatar}" class="w-9 h-9 rounded-full bg-gray-200" alt="${user.name}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22><rect fill=%22%23e2e8f0%22 width=%2240%22 height=%2240%22/><text x=%2250%%22 y=%2255%%22 text-anchor=%22middle%22 font-size=%2216%22>${user.name[0]}</text></svg>'">
+            <div class="flex-1">
+                <div class="flex items-center gap-2">
+                    <span class="font-medium text-gray-800 text-sm">${user.name}</span>
+                    <span class="tag ${review.isEmployee ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-500'}">${review.isEmployee ? '在职员工' : '前员工'}</span>
+                    <span class="text-xs text-gray-400">${user.position}</span>
+                </div>
+                <div class="flex items-center gap-2 mt-0.5">
+                    <div class="flex">${renderStars(review.rating)}</div>
+                    <span class="text-xs text-gray-400">${review.date}</span>
+                </div>
+            </div>
+            <span class="text-sm text-orange-500 font-medium">${review.salary}K/月</span>
+        </div>
+        <h4 class="font-medium text-gray-800 mb-1">${review.title}</h4>
+        <p class="text-sm text-gray-600 leading-relaxed">${review.content}</p>
+        <div class="flex items-center gap-4 mt-3 text-xs text-gray-400">
+            <span><i class="ri-thumb-up-line"></i> ${review.helpful}人觉得有帮助</span>
+        </div>
+    </div>`;
+}
+
+// ==================== 事件绑定 ====================
+function bindEvents() {
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const filter = btn.dataset.filter;
+            const value = btn.dataset.value;
+            filters[filter] = value;
+            render();
+        });
+    });
+
+    const searchInput = document.getElementById('searchInput');
+    if (searchInput) {
+        let timeout;
+        searchInput.addEventListener('input', (e) => {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => {
+                filters.search = e.target.value;
+                render();
+                document.getElementById('searchInput').focus();
+            }, 300);
+        });
+    }
+
+    if (currentView === 'detail') {
+        setTimeout(renderCharts, 100);
+    }
+}
+
+function toggleAction(type, companyId) {
+    event.stopPropagation();
+    const idx = userActions[type].indexOf(companyId);
+    if (idx > -1) {
+        userActions[type].splice(idx, 1);
+    } else {
+        userActions[type].push(companyId);
+    }
+    saveActions();
+    render();
+}
+
+// ==================== 图表渲染 ====================
+function renderCharts() {
+    const stats = getCompanyStats(currentCompanyId);
+
+    // 雷达图
+    const radarCtx = document.getElementById('radarChart');
+    if (radarCtx) {
+        new Chart(radarCtx, {
+            type: 'radar',
+            data: {
+                labels: DIMENSIONS,
+                datasets: [{
+                    label: '评分',
+                    data: DIMENSIONS.map(d => stats.dimensions[d] || 0),
+                    backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                    borderColor: 'rgba(59, 130, 246, 0.8)',
+                    borderWidth: 2,
+                    pointBackgroundColor: 'rgba(59, 130, 246, 1)',
+                    pointRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    r: {
+                        min: 0,
+                        max: 5,
+                        ticks: { stepSize: 1, font: { size: 10 } },
+                        pointLabels: { font: { size: 11 } }
+                    }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+
+    // 趋势图
+    const trendCtx = document.getElementById('trendChart');
+    if (trendCtx) {
+        const trendData = stats.trend;
+        new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: trendData.map(t => t.month.slice(2).replace('-', '/')),
+                datasets: [{
+                    label: '月均评分',
+                    data: trendData.map(t => t.rating),
+                    borderColor: '#10b981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    borderWidth: 2,
+                    pointRadius: 3,
+                    spanGaps: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: { min: 1, max: 5, ticks: { stepSize: 1 } },
+                    x: { ticks: { font: { size: 10 } } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+
+    // 薪资分布图
+    const salaryCtx = document.getElementById('salaryChart');
+    if (salaryCtx) {
+        const company = COMPANIES.find(c => c.id === currentCompanyId);
+        const salaries = stats.salaries;
+        const min = company.salaryRange[0];
+        const max = company.salaryRange[1];
+        const range = max - min;
+        const binCount = 5;
+        const step = range / binCount;
+        const bins = [];
+        const labels = [];
+        for (let i = 0; i < binCount; i++) {
+            const lo = Math.round(min + i * step);
+            const hi = Math.round(min + (i + 1) * step);
+            labels.push(`${lo}-${hi}K`);
+            bins.push(salaries.filter(s => s >= lo && (i === binCount - 1 ? s <= hi : s < hi)).length);
+        }
+        const maxBin = Math.max(...bins);
+        new Chart(salaryCtx, {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [{
+                    label: '人数',
+                    data: bins,
+                    backgroundColor: ['#fbbf24', '#f59e0b', '#d97706', '#b45309', '#92400e'],
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: Math.ceil(maxBin * 1.3),
+                        ticks: { stepSize: Math.max(1, Math.ceil(maxBin / 5)), precision: 0 },
+                        title: { display: true, text: '人数', font: { size: 11 } }
+                    },
+                    x: { ticks: { font: { size: 10 } } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+}
+
+// 全局函数
+window.navigate = navigate;
+window.toggleAction = toggleAction;
+
+// 初始化
+render();
+    </script>
+</body>
+</html>
